@@ -1,0 +1,198 @@
+@{
+    ViewData["Title"] = "PDF Search";
+}
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<div class="min-h-screen bg-gradient-to-br from-indigo-50 to-blue-50">
+    <!-- Header Section -->
+    <div class="bg-gradient-to-r from-indigo-600 to-blue-600 text-white py-12 shadow-lg">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6">
+            <h1 class="text-4xl font-bold mb-2">PDF Search Engine</h1>
+            <p class="text-indigo-100 text-lg">Search across multiple PDF documents with deep-linking to exact locations</p>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+        <!-- Search Form -->
+        <div class="bg-white rounded-xl shadow-lg p-8 mb-8">
+            <form id="searchForm" class="space-y-4">
+                <div class="flex flex-col sm:flex-row gap-4">
+                    <input 
+                        type="text" 
+                        id="searchInput" 
+                        name="searchTerm"
+                        placeholder="Enter a search term (e.g., cloud, machine learning, transformation)..."
+                        class="flex-1 px-6 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 text-lg"
+                        required
+                    />
+                    <button 
+                        type="submit"
+                        class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-8 rounded-lg transition duration-200 transform hover:scale-105 active:scale-95 shadow-md"
+                    >
+                        Search
+                    </button>
+                </div>
+                <p class="text-sm text-gray-500">
+                    Available PDFs: <span class="font-semibold text-gray-700">report.pdf</span>, 
+                    <span class="font-semibold text-gray-700">whitepaper.pdf</span>, 
+                    <span class="font-semibold text-gray-700">guide.pdf</span>,
+                    <span class="font-semibold text-gray-700">normal.pdf</span>
+                </p>
+            </form>
+        </div>
+
+        <!-- Loading Spinner (initially hidden) -->
+        <div id="loadingSpinner" class="hidden text-center py-8">
+            <div class="inline-block">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+                <p class="mt-4 text-gray-600 font-semibold">Searching...</p>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsContainer" class="hidden">
+            <div class="mb-4 flex items-center justify-between">
+                <h2 class="text-2xl font-bold text-gray-800">Search Results</h2>
+                <button 
+                    id="clearResults"
+                    class="text-sm bg-gray-200 hover:bg-gray-300 text-gray-700 py-2 px-4 rounded-lg transition"
+                >
+                    Clear Results
+                </button>
+            </div>
+
+            <div id="resultsList" class="space-y-4">
+                <!-- Results will be inserted here -->
+            </div>
+        </div>
+
+        <!-- No Results Message -->
+        <div id="noResultsMessage" class="hidden text-center py-12">
+            <div class="text-6xl mb-4">🔍</div>
+            <h3 class="text-2xl font-bold text-gray-700 mb-2">No Results Found</h3>
+            <p class="text-gray-500">Try searching with different keywords</p>
+        </div>
+
+        <!-- Initial Message -->
+        <div id="initialMessage" class="text-center py-12">
+            <div class="text-6xl mb-4">📄</div>
+            <h3 class="text-2xl font-bold text-gray-700 mb-2">Ready to Search</h3>
+            <p class="text-gray-500">Enter a search term above to find content across PDF documents</p>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+    $(document).ready(function () {
+        const $searchForm = $('#searchForm');
+        const $searchInput = $('#searchInput');
+        const $loadingSpinner = $('#loadingSpinner');
+        const $resultsContainer = $('#resultsContainer');
+        const $resultsList = $('#resultsList');
+        const $noResultsMessage = $('#noResultsMessage');
+        const $initialMessage = $('#initialMessage');
+        const $clearResults = $('#clearResults');
+
+        // Handle form submission
+        $searchForm.on('submit', function (e) {
+            e.preventDefault();
+            const searchTerm = $searchInput.val().trim();
+
+            if (!searchTerm) {
+                alert('Please enter a search term');
+                return;
+            }
+
+            performSearch(searchTerm);
+        });
+
+        // Clear results
+        $clearResults.on('click', function () {
+            $resultsContainer.addClass('hidden');
+            $noResultsMessage.addClass('hidden');
+            $initialMessage.removeClass('hidden');
+            $resultsList.empty();
+            $searchInput.val('').focus();
+        });
+
+        // Perform AJAX search
+        function performSearch(searchTerm) {
+            $initialMessage.addClass('hidden');
+            $resultsContainer.addClass('hidden');
+            $noResultsMessage.addClass('hidden');
+            $loadingSpinner.removeClass('hidden');
+
+            $.ajax({
+                type: 'POST',
+                url: '/Search/Find',
+                data: { searchTerm: searchTerm },
+                dataType: 'json',
+                success: function (results) {
+                    $loadingSpinner.addClass('hidden');
+
+                    if (results.length === 0) {
+                        $noResultsMessage.removeClass('hidden');
+                        return;
+                    }
+
+                    // Build results HTML
+                    $resultsList.empty();
+                    results.forEach(function (result, index) {
+                        const resultItem = buildResultItem(result, index + 1);
+                        $resultsList.append(resultItem);
+                    });
+
+                    $resultsContainer.removeClass('hidden');
+                    $resultsContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                },
+                error: function (xhr, status, error) {
+                    $loadingSpinner.addClass('hidden');
+                    console.error('Search error:', error);
+                    alert('An error occurred while searching. Please try again.');
+                }
+            });
+        }
+
+        // Build individual result item
+        function buildResultItem(result, index) {
+            // Construct the PDF viewer link with page and search term
+            const pdfViewerLink = `/PdfViewer/Open?file=${encodeURIComponent(result.fileName)}&page=${result.pageNumber}&term=${encodeURIComponent(result.searchTerm)}`;
+
+            return `
+                <div class="bg-white rounded-lg border-l-4 border-indigo-600 p-6 shadow-md hover:shadow-lg transition">
+                    <div class="flex items-start justify-between mb-3">
+                        <div class="flex-1">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-1">
+                                Result ${index}: <span class="text-indigo-600">${result.fileName}</span>
+                            </h3>
+                            <p class="text-sm text-gray-600">
+                                Page <span class="font-bold text-indigo-600">${result.pageNumber}</span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Snippet with highlighting -->
+                    <div class="bg-gray-50 rounded p-4 my-4 border border-gray-200">
+                        <p class="text-gray-700 text-sm leading-relaxed">
+                            ${result.textSnippet}
+                        </p>
+                    </div>
+
+                    <!-- Open PDF Button with Page and Search Term -->
+                    <a 
+                        href="${pdfViewerLink}"
+                        class="inline-block bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-6 rounded-lg transition duration-200 transform hover:scale-105 active:scale-95"
+                    >
+                        📄 Open PDF at Page ${result.pageNumber} →
+                    </a>
+                </div>
+            `;
+        }
+
+        // Set focus on input initially
+        $searchInput.focus();
+    });
+</script>
